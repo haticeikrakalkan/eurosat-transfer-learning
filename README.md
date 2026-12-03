@@ -1,43 +1,72 @@
-# EuroSAT Land Use Classification with Transfer Learning
+# EuroSAT Uydu Görüntüsü Sınıflandırma (Transfer Learning)
 
-Classifying satellite images into 10 land use / land cover classes by fine-tuning a pretrained ResNet18 (PyTorch).
+ImageNet ağırlıklı ResNet18 ile uydu görüntülerini 10 arazi sınıfına ayıran bir transfer learning projesi.
 
-## Dataset
+## Sonuçlar
 
-- **EuroSAT** (Sentinel-2 satellite images): 27,000 RGB images, 64x64 px, 10 classes
-  (AnnualCrop, Forest, HerbaceousVegetation, Highway, Industrial, Pasture, PermanentCrop, Residential, River, SeaLake)
-- Loaded from Hugging Face: `nielsr/eurosat-demo` (a copy of the original dataset)
-- Original source: Helber et al., *EuroSAT: A Novel Dataset and Deep Learning Benchmark for Land Use and Land Cover Classification*, IEEE JSTARS, 2019
-- License: see the original EuroSAT repository
+| Model | Val Accuracy | Val Loss | Test Accuracy | Test Loss |
+|---|---|---|---|---|
+| Feature extraction (v1) | %92,11 | 0,2245 | ölçülmedi | ölçülmedi |
+| Fine-tuning (v2) | **%97,46** | **0,0761** | **%96,52** | **0,0909** |
 
-## Method
+Test seti yalnızca seçilen final model (v2) için, bir kez kullanıldı (2606 / 2700 doğru).
 
-- **Split:** 80% train / 10% validation / 10% test (21,600 / 2,700 / 2,700), stratified by class, `seed=42`
-- **Preprocessing:** resize to 224x224, ImageNet mean/std normalization
-- **Augmentation (train only):** random horizontal and vertical flips (p=0.3)
-- **Model:** ResNet18 pretrained on ImageNet, final layer replaced with a 10-class linear layer
-- **Training:** Adam (lr=0.001), CrossEntropyLoss, batch size 32, GPU (Kaggle)
-- The test set is kept untouched until the final evaluation.
+## Veri
 
-## Results
+- Kaynak: [nielsr/eurosat-demo](https://huggingface.co/datasets/nielsr/eurosat-demo) (Hugging Face)
+- 27.000 RGB görüntü, 64x64 piksel, 10 sınıf
+- Stratified bölme (seed=42): 21.600 train / 2.700 validation / 2.700 test
 
-| Experiment | Trainable params | Epochs | Val accuracy |
-|---|---|---|---|
-| Feature extraction (backbone frozen) | 5,130 | 3 | 0.9211 |
-| Fine-tuning (last block unfrozen) | TBD | TBD | TBD |
+## Yöntem
 
-Final test accuracy: TBD
+- Görüntüler 224x224 boyutuna getirildi ve ImageNet istatistikleriyle normalize edildi.
+- Eğitim setinde yatay ve dikey flip (p=0.3) uygulandı.
+- Batch size 32, loss `CrossEntropyLoss`, optimizer Adam.
 
-## Notebooks
+| Aşama | Eğitilen katmanlar | Eğitilebilir parametre | Learning rate | Epoch |
+|---|---|---|---|---|
+| 1. Feature extraction | `fc` | 5.130 | 1e-3 | 3 |
+| 2. Fine-tuning | `layer4` + `fc` | 8.398.858 | 1e-4 | 3 |
 
-- `01_resnet18_feature_extraction.ipynb`: data pipeline, model setup, training loop, first results
+## Eğitim Grafikleri
 
-## Next Steps
+![Eğitim ve validation eğrileri](training_curves.png)
 
-- Fine-tune `layer4` with a low learning rate and compare with feature extraction
-- Evaluate on the test set (confusion matrix, per-class accuracy)
-- Serve the model with FastAPI
+## Test Seti Analizi
 
-## Tech Stack
+![Confusion matrix](confusion_matrix.png)
 
-Python, PyTorch, torchvision, Hugging Face Datasets, torchinfo
+| Sınıf | Doğruluk | Doğru / Toplam |
+|---|---|---|
+| Forest | %99,67 | 299 / 300 |
+| SeaLake | %99,33 | 298 / 300 |
+| Industrial | %98,40 | 246 / 250 |
+| Residential | %97,33 | 292 / 300 |
+| AnnualCrop | %96,67 | 290 / 300 |
+| River | %96,00 | 240 / 250 |
+| Highway | %95,20 | 238 / 250 |
+| Pasture | %95,00 | 190 / 200 |
+| PermanentCrop | %94,80 | 237 / 250 |
+| HerbaceousVegetation | %92,00 | 276 / 300 |
+
+En sık karışan sınıf çiftleri (iki yöndeki hataların toplamı):
+
+- HerbaceousVegetation ve PermanentCrop: 15
+- Highway ve River: 13
+- HerbaceousVegetation ve Pasture: 11
+
+## Notebook'lar
+
+- `01_resnet18_feature_extraction.ipynb`: veri hazırlığı ve feature extraction
+- `02_resnet18_finetuning.ipynb`: fine-tuning, test ölçümü ve grafikler
+
+## Notlar
+
+- Notebook'lar Kaggle üzerinde T4 GPU ile çalıştırıldı.
+- Veri bölmesinin seed'i sabit (42), eğitim seed'i sabitlenmedi; yeniden eğitimde sonuçlar biraz farklı çıkabilir.
+- Model ağırlıkları (`.pth`) repoya eklenmedi.
+
+## Sıradaki Adımlar
+
+- Modeli FastAPI ile servis etmek
+- Docker ile paketlemek
