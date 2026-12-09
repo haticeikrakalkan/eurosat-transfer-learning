@@ -1,72 +1,79 @@
-# EuroSAT Uydu Görüntüsü Sınıflandırma (Transfer Learning)
+# EuroSAT Satellite Image Classification (Transfer Learning)
 
-ImageNet ağırlıklı ResNet18 ile uydu görüntülerini 10 arazi sınıfına ayıran bir transfer learning projesi.
+A transfer learning project that classifies satellite images into 10 land-cover classes using ResNet18 pretrained on ImageNet.
 
-## Sonuçlar
+## Results
 
 | Model | Val Accuracy | Val Loss | Test Accuracy | Test Loss |
 |---|---|---|---|---|
-| Feature extraction (v1) | %92,11 | 0,2245 | ölçülmedi | ölçülmedi |
-| Fine-tuning (v2) | **%97,46** | **0,0761** | **%96,52** | **0,0909** |
+| Feature extraction (v1) | 92.11% | 0.2245 | not measured | not measured |
+| Fine-tuning (v2) | **97.46%** | **0.0761** | **96.52%** | **0.0909** |
 
-Test seti yalnızca seçilen final model (v2) için, bir kez kullanıldı (2606 / 2700 doğru).
+The test set was used only once, for the selected final model (v2): 2606 / 2700 correct.
 
-## Veri
+## Deployed API
 
-- Kaynak: [nielsr/eurosat-demo](https://huggingface.co/datasets/nielsr/eurosat-demo) (Hugging Face)
-- 27.000 RGB görüntü, 64x64 piksel, 10 sınıf
-- Stratified bölme (seed=42): 21.600 train / 2.700 validation / 2.700 test
+The final model (v2) is served as a web API built with FastAPI, packaged with Docker, tested with pytest and GitHub Actions CI, and deployed on Render:
 
-## Yöntem
+- **Live demo:** https://eurosat-api-cxs0.onrender.com
+- **Source code:** [eurosat-api](https://github.com/haticeikrakalkan/eurosat-api)
 
-- Görüntüler 224x224 boyutuna getirildi ve ImageNet istatistikleriyle normalize edildi.
-- Eğitim setinde yatay ve dikey flip (p=0.3) uygulandı.
+## Data
+
+- Source: [nielsr/eurosat-demo](https://huggingface.co/datasets/nielsr/eurosat-demo) (Hugging Face)
+- 27,000 RGB images, 64x64 pixels, 10 classes
+- Stratified split (seed=42): 21,600 train / 2,700 validation / 2,700 test
+
+## Method
+
+- Images were resized to 224x224 and normalized with ImageNet statistics.
+- Horizontal and vertical flips (p=0.3) were applied to the training set.
 - Batch size 32, loss `CrossEntropyLoss`, optimizer Adam.
 
-| Aşama | Eğitilen katmanlar | Eğitilebilir parametre | Learning rate | Epoch |
+| Stage | Trained layers | Trainable parameters | Learning rate | Epochs |
 |---|---|---|---|---|
-| 1. Feature extraction | `fc` | 5.130 | 1e-3 | 3 |
-| 2. Fine-tuning | `layer4` + `fc` | 8.398.858 | 1e-4 | 3 |
+| 1. Feature extraction | `fc` | 5,130 | 1e-3 | 3 |
+| 2. Fine-tuning | `layer4` + `fc` | 8,398,858 | 1e-4 | 3 |
 
-## Eğitim Grafikleri
+## Training Curves
 
-![Eğitim ve validation eğrileri](training_curves.png)
+![Training and validation curves](training_curves.png)
 
-## Test Seti Analizi
+## Test Set Analysis
 
 ![Confusion matrix](confusion_matrix.png)
 
-| Sınıf | Doğruluk | Doğru / Toplam |
+| Class | Accuracy | Correct / Total |
 |---|---|---|
-| Forest | %99,67 | 299 / 300 |
-| SeaLake | %99,33 | 298 / 300 |
-| Industrial | %98,40 | 246 / 250 |
-| Residential | %97,33 | 292 / 300 |
-| AnnualCrop | %96,67 | 290 / 300 |
-| River | %96,00 | 240 / 250 |
-| Highway | %95,20 | 238 / 250 |
-| Pasture | %95,00 | 190 / 200 |
-| PermanentCrop | %94,80 | 237 / 250 |
-| HerbaceousVegetation | %92,00 | 276 / 300 |
+| Forest | 99.67% | 299 / 300 |
+| SeaLake | 99.33% | 298 / 300 |
+| Industrial | 98.40% | 246 / 250 |
+| Residential | 97.33% | 292 / 300 |
+| AnnualCrop | 96.67% | 290 / 300 |
+| River | 96.00% | 240 / 250 |
+| Highway | 95.20% | 238 / 250 |
+| Pasture | 95.00% | 190 / 200 |
+| PermanentCrop | 94.80% | 237 / 250 |
+| HerbaceousVegetation | 92.00% | 276 / 300 |
 
-En sık karışan sınıf çiftleri (iki yöndeki hataların toplamı):
+Most frequently confused class pairs (sum of errors in both directions):
 
-- HerbaceousVegetation ve PermanentCrop: 15
-- Highway ve River: 13
-- HerbaceousVegetation ve Pasture: 11
+- HerbaceousVegetation and PermanentCrop: 15
+- Highway and River: 13
+- HerbaceousVegetation and Pasture: 11
 
-## Notebook'lar
+## Notebooks
 
-- `01_resnet18_feature_extraction.ipynb`: veri hazırlığı ve feature extraction
-- `02_resnet18_finetuning.ipynb`: fine-tuning, test ölçümü ve grafikler
+- `01_resnet18_feature_extraction.ipynb`: data preparation and feature extraction
+- `02_resnet18_finetuning.ipynb`: fine-tuning, test evaluation and plots
 
-## Notlar
+## Notes
 
-- Notebook'lar Kaggle üzerinde T4 GPU ile çalıştırıldı.
-- Veri bölmesinin seed'i sabit (42), eğitim seed'i sabitlenmedi; yeniden eğitimde sonuçlar biraz farklı çıkabilir.
-- Model ağırlıkları (`.pth`) repoya eklenmedi.
+- The notebooks were run on Kaggle with a T4 GPU.
+- The seed of the data split is fixed (42), but the training seed is not; results may differ slightly when retraining.
+- The model weights (`.pth`) are not stored in this repository. The v2 weights are published as a release asset in the [eurosat-api](https://github.com/haticeikrakalkan/eurosat-api/releases) repository.
 
-## Sıradaki Adımlar
+## Next Steps
 
-- Modeli FastAPI ile servis etmek
-- Docker ile paketlemek
+- Add a model registry or experiment tracking (for example MLflow)
+- Retrain with a fixed training seed and compare runs
